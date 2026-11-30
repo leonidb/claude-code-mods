@@ -4,3 +4,10 @@
 declare module 'bun:test' {
   export { describe, expect, test } from 'claude-code/testing'
 }
+
+// The manifest, as a spec imports it. tsc reads the file itself; this stands
+// in where a checker reads no JSON modules.
+declare module '*/plugin.json' {
+  const manifest: Record<string, unknown>
+  export default manifest
+}
