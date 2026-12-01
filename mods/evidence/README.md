@@ -1,7 +1,7 @@
 # Evidence
 
-Shows what an answer rests on in three cards: what Claude checked, what it
-inferred, and what it didn't check.
+Shows what an answer rests on in three cards, right in the chat: what Claude
+checked, what it inferred, and what it didn't check.
 
 ![Evidence's three cards for "Can Jean silently drop an unacked event?": ✓ Checked in green, ~ Inferred in yellow and ? Not checked in red, each with a few bullets](../../assets/evidence/cards.png)
 
