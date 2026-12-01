@@ -1233,11 +1233,33 @@ export function handoffOf(model: Model, view: BandView): number | null {
 
 // Other mods' content
 
+/** One plugin's row above the prompt. */
+export type Row = { readonly plugin: string; readonly tree: unknown }
+
+/** The rows other plugins' rows take at `columns`. */
+export function othersOf(
+  rows: readonly Row[],
+  own: string,
+  columns: number,
+): number {
+  return rows
+    .filter(row => row.plugin !== own)
+    .reduce((sum, row) => sum + rowsTakenOf(row.tree, columns), 0)
+}
+
+/** The given plugin's row last, the others in order. */
+export function rowsInOrder<T extends Row>(rows: readonly T[], own: string) {
+  return [
+    ...rows.filter(row => row.plugin !== own),
+    ...rows.filter(row => row.plugin === own),
+  ]
+}
+
 /**
- * About the rows what's beneath the band takes at `columns`: a text its lines
- * wrapped, a column of children their sum, a row the tallest, Claude Code's
- * own node (`type: 'engine'`, which draws nothing while no survey shows)
- * none, anything else one. Where it falls short, Claude Code scrolls the band.
+ * About the rows a tree takes at `columns`: a text its lines wrapped, a
+ * column of children their sum, a row the tallest, Claude Code's own node
+ * (`type: 'engine'`, which draws nothing while no survey shows) none,
+ * anything else one. Where it falls short, Claude Code scrolls the band.
  */
 export function rowsTakenOf(tree: unknown, columns: number): number {
   const width = Math.max(1, Math.floor(columns))

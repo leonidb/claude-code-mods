@@ -22,7 +22,7 @@ behind a **✓ YOUR TURN** card that says what happened and what to do next.
 
 Run `/fortywait` to show the game; run it again to hide it.
 
-Needs Claude Code 2.1.289 or later. Tested with Claude Code 2.1.296.
+Needs Claude Code 2.1.332 or later. Tested with Claude Code 2.1.333.
 
 ## Use
 
@@ -61,10 +61,17 @@ on, and your best score.
 
 ## Update and uninstall
 
-Third-party marketplaces don't auto-update by default. To update:
+Third-party marketplaces don't auto-update by default. To update, refresh
+the marketplace:
 
     /plugin marketplace update leonidb
-    /plugin update twenty-forty-wait@leonidb
+
+Then run `/plugin`, open **Installed**, select `twenty-forty-wait` and choose
+**Update now**. Or, in your shell:
+
+    claude plugin update twenty-forty-wait@leonidb
+
+and run `/reload-plugins` in a running session.
 
 Or turn on auto-update: `/plugin`, then **Marketplaces**, select `leonidb`,
 then **Enable auto-update**.
