@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 
-import { cardsTree, mobileTree } from '../../hooks/cards'
+import { cardsTree, mobileTree, terminalTree } from '../../hooks/cards'
 import type { CardElements } from '../../hooks/cards'
 
 // Elements that draw plain data.
@@ -82,6 +82,17 @@ describe('the cards', () => {
       type: 'Box',
       props: { flexDirection: 'column' },
       children: [INFERRED],
+    })
+  })
+})
+
+describe('the cards on the terminal', () => {
+  test("start a line down and two columns in, where the transcript's text starts", () => {
+    const cards = { title: 'Retention', checked: '- read `a.py`' }
+    expect(terminalTree(UI, cards)).toEqual({
+      type: 'Box',
+      props: { flexDirection: 'column', marginTop: 1, paddingLeft: 2 },
+      children: [cardsTree(UI, cards)],
     })
   })
 })

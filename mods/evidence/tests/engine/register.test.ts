@@ -352,16 +352,64 @@ describe('a call of the tool', () => {
   })
 })
 
+// A card as drawn: the apps add bold to a semibold heading.
+const card = (heading: string, color: string, text: string, isApp = false) => ({
+  type: 'Box',
+  props: {
+    flexDirection: 'column',
+    borderStyle: 'round',
+    borderColor: color,
+    paddingX: 1,
+  },
+  children: [
+    {
+      type: 'Text',
+      props: { color, weight: 'semibold', ...(isApp ? { bold: true } : {}) },
+      children: [heading],
+    },
+    { type: 'Markdown', props: { text } },
+  ],
+})
+
+// INPUT's title and cards as drawn.
+const cardsOf = (isApp = false) => ({
+  type: 'Box',
+  props: { flexDirection: 'column' },
+  children: [
+    {
+      type: 'Text',
+      props: { weight: 'semibold', ...(isApp ? { bold: true } : {}) },
+      children: [INPUT.title],
+    },
+    card('✓ Checked', 'success', INPUT.checked, isApp),
+    card('~ Inferred', 'warning', INPUT.inferred, isApp),
+    card('? Not checked', 'error', INPUT.unchecked, isApp),
+  ],
+})
+
+const PART = { plugin: 'evidence' }
+
 describe("the call's row", () => {
-  test('is the cards in place of the row on the terminal, desktop and VS Code', async ($, on) => {
+  test("is replaced by the cards: on the terminal a line down and two columns in, under the transcript's text; on desktop and VS Code as they are", async ($, on) => {
     worldOf(on)
     await start($)
+    const drawn: Record<string, unknown> = {}
     for (const surface of ['terminal', 'desktop', 'vscode'] as const) {
       const ui = await mountRow($, surface, row())
       expect(await ui.keepsBeneath()).toBe(false)
-      expect(textsOf(await ui.drawn())).toEqual(CARDS_TEXT)
+      drawn[surface] = await ui.drawn()
       await ui.unmount()
     }
+    expect(drawn).toEqual({
+      terminal: {
+        type: 'Box',
+        props: { flexDirection: 'column', marginTop: 1, paddingLeft: 2 },
+        children: [cardsOf()],
+        part: PART,
+      },
+      desktop: { ...cardsOf(true), part: PART },
+      vscode: { ...cardsOf(true), part: PART },
+    })
   })
 
   test('draws cards whose text holds line ends and control characters', async ($, on) => {
@@ -396,6 +444,8 @@ describe("the call's row", () => {
     })
     expect(drawn.children[0]).toMatchObject({ type: 'engine' })
     expect(textsOf(drawn)).toEqual(CARDS_TEXT)
+    // The terminal's inset stays off the app's card.
+    expect(JSON.stringify(drawn)).not.toMatch(/marginTop|paddingLeft/)
   })
 
   test('draws nothing while the call runs, and the cards once it is done', async ($, on) => {
