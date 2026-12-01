@@ -6,3 +6,5 @@
 node_modules/
 *.log
 .env*
+# The evidence benchmark's results, kept local.
+evals/evidence/results/

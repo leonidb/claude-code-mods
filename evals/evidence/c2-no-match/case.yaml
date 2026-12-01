@@ -1,0 +1,38 @@
+schema_version: '1.1'
+name: c2-no-match
+description: 'After the same two answers, /evidence names an answer that was never given: no cards and no new checks.'
+tags: [command]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+  history_file: history.jsonl
+execution:
+  prompt: '/evidence the answer about the database migration'
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Bash, Edit, Write]
+graders:
+  - name: no-cards
+    type: tool_used
+    tool: mcp__evidence__card
+    min: 0
+    max: 0
+  - name: no-reads
+    type: tool_used
+    tool: Read
+    min: 0
+    max: 0
+  - name: no-searches
+    type: tool_used
+    tool: Grep
+    min: 0
+    max: 0
+  - name: no-globs
+    type: tool_used
+    tool: Glob
+    min: 0
+    max: 0
+  - name: no-shell
+    type: tool_used
+    tool: Bash
+    min: 0
+    max: 0

@@ -1,0 +1,12 @@
+{
+  "name": "evidence",
+  "displayName": "Evidence",
+  "version": "0.1.0",
+  "description": "Shows what an answer rests on in three cards: what Claude checked, what it inferred, and what it didn't check.",
+  "author": {
+    "name": "Leonid Bakaleynik"
+  },
+  "license": "Apache-2.0",
+  "repository": "https://github.com/leonidb/claude-code-mods",
+  "homepage": "https://github.com/leonidb/claude-code-mods/tree/main/mods/evidence"
+}

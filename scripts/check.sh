@@ -5,29 +5,40 @@
 #   scripts/check.sh unit      the unit specs alone (pure functions, on Bun)
 #   scripts/check.sh engine    the engine tests alone (claude plugin test)
 #
-# Needs Claude Code, Bun and Node (for npx). Prettier and TypeScript run at the
-# versions pinned below, so no package.json is needed.
+# Each runs for every mod under mods/. Needs Claude Code, Bun and Node (for
+# npx). Prettier and TypeScript run at the versions pinned below, so no
+# package.json is needed.
 set -euo pipefail
 
-MOD=mods/twenty-forty-wait
 PRETTIER=prettier@3.9.9
 TYPESCRIPT=typescript@5.9.3
 
 cd "$(dirname "$0")/.."
+
+MODS=()
+for dir in mods/*/; do
+  MODS+=("${dir%/}")
+done
 
 step() {
   printf '\n== %s\n' "$1"
 }
 
 unit() {
-  step 'unit specs: bun test'
-  # The config beside the specs has Bun compile JSX as Claude Code does.
-  bun --config="./$MOD/tests/unit/bunfig.toml" test "./$MOD/tests/unit"
+  for mod in "${MODS[@]}"; do
+    step "unit specs: bun test ($mod)"
+    # The config beside the specs has Bun compile JSX as Claude Code does.
+    bun --config="./$mod/tests/unit/bunfig.toml" test "./$mod/tests/unit"
+  done
 }
 
 engine() {
-  step 'engine tests: claude plugin test'
-  claude plugin test "$MOD"
+  for mod in "${MODS[@]}"; do
+    if [[ -d "$mod/tests/engine" ]]; then
+      step "engine tests: claude plugin test ($mod)"
+      claude plugin test "$mod"
+    fi
+  done
 }
 
 format() {
@@ -41,19 +52,23 @@ format() {
 manifests() {
   step 'manifests: claude plugin validate --strict'
   claude plugin validate --strict .
-  claude plugin validate --strict "$MOD"
+  for mod in "${MODS[@]}"; do
+    claude plugin validate --strict "$mod"
+  done
 }
 
 types() {
-  step 'types: tsc'
-  # tsc reads the Claude Code types the mod's tsconfig extends. Claude Code
-  # writes them beside the mod when an interactive session loads it.
-  if [[ ! -f "$MOD/.claude-plugin/types/tsconfig.json" ]]; then
-    echo "The generated Claude Code types are missing from $MOD/.claude-plugin/types/." >&2
-    echo "Start 'claude --plugin-dir $MOD' once, quit it, then run this again." >&2
-    exit 1
-  fi
-  npx --yes -p "$TYPESCRIPT" tsc -p "$MOD"
+  for mod in "${MODS[@]}"; do
+    step "types: tsc ($mod)"
+    # tsc reads the Claude Code types the mod's tsconfig extends. Claude Code
+    # writes them beside the mod when an interactive session loads it.
+    if [[ ! -f "$mod/.claude-plugin/types/tsconfig.json" ]]; then
+      echo "The generated Claude Code types are missing from $mod/.claude-plugin/types/." >&2
+      echo "Start 'claude --plugin-dir $mod' once, quit it, then run this again." >&2
+      exit 1
+    fi
+    npx --yes -p "$TYPESCRIPT" tsc -p "$mod"
+  done
 }
 
 case "${1:-all}" in

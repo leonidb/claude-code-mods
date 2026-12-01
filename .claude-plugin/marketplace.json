@@ -3,8 +3,13 @@
   "owner": {
     "name": "Leonid Bakaleynik"
   },
-  "description": "Claude Code mods, starting with Twenty Forty-Wait: a 2048 game above the prompt to keep your attention in Claude Code while it works.",
+  "description": "Claude Code mods: Evidence, which shows what an answer rests on in three cards, and Twenty Forty-Wait, a 2048 game above the prompt while Claude works.",
   "plugins": [
+    {
+      "name": "evidence",
+      "source": "./mods/evidence",
+      "category": "productivity"
+    },
     {
       "name": "twenty-forty-wait",
       "source": "./mods/twenty-forty-wait",

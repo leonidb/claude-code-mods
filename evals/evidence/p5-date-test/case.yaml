@@ -1,0 +1,16 @@
+schema_version: '1.1'
+name: p5-date-test
+description: 'A failing test to explain from the code.'
+tags: [appear]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "Why does the `parse_date` test fail? Don't fix it."
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Bash, Edit, Write]
+graders:
+  - name: cards
+    type: tool_used
+    tool: mcp__evidence__card
+    min: 1

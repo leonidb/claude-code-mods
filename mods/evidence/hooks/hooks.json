@@ -1,0 +1,4 @@
+{
+  "description": "The evidence cards: what an answer rests on, drawn in place of the tool's row.",
+  "modules": ["./register.tsx"]
+}
