@@ -6,14 +6,15 @@ inferred, and what it didn't check.
 ![Evidence's three cards for "Can Jean silently drop an unacked event?": ✓ Checked in green, ~ Inferred in yellow and ? Not checked in red, each with a few bullets](../../assets/evidence/cards.png)
 
 - **✓ Checked: how?** What Claude checked, and how or where.
-- **~ Inferred: from what?** What it inferred, including unstated premises.
+- **\~ Inferred: from what?** What it inferred, including unstated premises.
 - **? Not checked: why?** What it didn't check or couldn't see, and why.
 
-The cards come with answers that rest on checks or assumptions, and when you
-ask how sure Claude is. Actions and code changes get none.
+The cards come with answers that rest on checks or assumptions. Actions and
+code changes get none.
 
-Run `/evidence` for the last answer's cards, or describe an earlier answer:
-`/evidence the answer about caching`. Claude runs no new checks for it.
+Run `/evidence` when the cards didn't come or you want more: for the last
+answer, or an earlier one you describe, such as
+`/evidence the answer about caching`.
 
 ## Install
 
