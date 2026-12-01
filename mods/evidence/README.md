@@ -16,6 +16,12 @@ Run `/evidence` when the cards didn't come or you want more: for the last
 answer, or an earlier one you describe, such as
 `/evidence the answer about caching`.
 
+## Privacy
+
+The cards come from the same model that runs your chat, and they stay in that
+conversation. The mod saves nothing and sends nothing beyond your usual Claude
+Code session.
+
 ## Install
 
     /plugin install evidence --marketplace leonidb/claude-code-mods
@@ -28,9 +34,6 @@ To update, run these in your shell, then `/reload-plugins` in Claude Code:
     claude plugin update evidence@leonidb
 
 To uninstall: `/plugin uninstall evidence@leonidb`
-
-**What leaves your machine:** your usual session plus the mod's one tool and
-short instruction. The mod makes no calls of its own and stores nothing.
 
 An independent community mod, not affiliated with or endorsed by Anthropic.
 [Apache License 2.0](LICENSE). Design notes: [DESIGN.md](DESIGN.md).
