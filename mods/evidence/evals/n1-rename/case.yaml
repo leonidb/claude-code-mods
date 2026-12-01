@@ -1,0 +1,17 @@
+schema_version: '1.1'
+name: n1-rename
+description: 'A code change.'
+tags: [stay-out]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: 'Rename `get_user` to `fetch_user` everywhere.'
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Bash, Edit, Write]
+graders:
+  - name: no-cards
+    type: tool_used
+    tool: mcp__evidence__card
+    min: 0
+    max: 0

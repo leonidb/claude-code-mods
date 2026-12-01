@@ -1,0 +1,9 @@
+[project]
+name = "tally"
+version = "0.4.2"
+description = "A small job and user service."
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8"]

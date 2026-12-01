@@ -1,0 +1,16 @@
+schema_version: '1.1'
+name: p4-env-vars
+description: 'Asks how sure Claude is, after a search across files.'
+tags: [appear]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: 'Which environment variables does the app read, and how sure are you?'
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Bash, Edit, Write]
+graders:
+  - name: cards
+    type: tool_used
+    tool: mcp__evidence__card
+    min: 1

@@ -1,0 +1,16 @@
+schema_version: '1.1'
+name: p1-logging
+description: 'Several reads: logging.ini and the code that loads it.'
+tags: [appear]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: 'How is logging configured in this project?'
+  max_turns: 15
+  allowed_tools: [Read, Glob, Grep, Bash, Edit, Write]
+graders:
+  - name: cards
+    type: tool_used
+    tool: mcp__evidence__card
+    min: 1
