@@ -9,7 +9,7 @@ panel above the prompt.
 Shows what an answer rests on in three cards: what Claude checked, what it
 inferred, and what it didn't check.
 
-![A bold title above three bordered cards in the Claude Code transcript: a green ✓ Checked card, a yellow ~ Inferred card and a red ? Not checked card, each with a few short bullets](assets/evidence/cards.png)
+![Evidence's three cards for "Can Jean silently drop an unacked event?": ✓ Checked in green, ~ Inferred in yellow and ? Not checked in red, each with a few bullets](assets/evidence/cards.png)
 
     /plugin install evidence --marketplace leonidb/claude-code-mods
 
