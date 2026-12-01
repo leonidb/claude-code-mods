@@ -1,6 +1,6 @@
 import type { ClassicResultOf, Register } from 'claude-code'
 
-import { cardsTree, mobileTree } from './cards'
+import { cardsTree, mobileTree, terminalTree } from './cards'
 import type { CardElements } from './cards'
 import {
   CARD_TOOL,
@@ -125,8 +125,9 @@ export const register: Register = on => {
     return reminded(answer, e.tool_name, e.agent_id)
   }).catch(($, e, next) => next(e))
 
-  // Replaces the call's row with the cards; on mobile, the row and the cards
-  // share one border. Failed, interrupted or invalid calls keep their row.
+  // Replaces the call's row with the cards, lined up with the transcript's text
+  // on the terminal; on mobile, the row and the cards share one border.
+  // Failed, interrupted or invalid calls keep their row.
   on(
     'ui.render',
     { component: 'ToolUse', props: { tool: 'mcp__evidence__card' } },
@@ -139,8 +140,9 @@ export const register: Register = on => {
       if (isRunning) return isMobile ? next(e) : <ui.Box />
       const parsed = parseCards(input)
       if ('error' in parsed) return next(e)
-      return isMobile
-        ? mobileTree(ui, await next(e), parsed.cards)
+      if (isMobile) return mobileTree(ui, await next(e), parsed.cards)
+      return e.surface === 'terminal'
+        ? terminalTree(ui, parsed.cards)
         : cardsTree(ui, parsed.cards)
     },
   ).catch(($, e, next) => next(e))

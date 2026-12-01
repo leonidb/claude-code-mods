@@ -21,6 +21,19 @@ export function cardsTree(ui: CardElements, cards: Cards): RenderElement {
   return <Box flexDirection="column">{rows}</Box>
 }
 
+/**
+ * The cards a line below what comes before and two columns in, where the
+ * terminal transcript's text starts after its `⏺`.
+ */
+export function terminalTree(ui: CardElements, cards: Cards): RenderElement {
+  const { Box } = ui
+  return (
+    <Box flexDirection="column" marginTop={1} paddingLeft={2}>
+      {cardsTree(ui, cards)}
+    </Box>
+  )
+}
+
 /** The row and the cards in one border: the mobile app draws it as a card. */
 export function mobileTree(
   ui: CardElements,
