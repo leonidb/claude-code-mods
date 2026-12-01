@@ -43,3 +43,9 @@ when the evidence mod's instructions to Claude change.
 Semver in each mod's `plugin.json`; a release bumps it and is tagged with
 `claude plugin tag`. `main` is always releasable; unfinished work stays on a
 branch. Each mod's README names the Claude Code version it was tested with.
+
+## Assets
+
+Each mod's images live in `assets/<mod>/`, not in the mod folder, since an
+install copies that folder whole: the README image, and `social-card.png`, a
+1280×640 card under 1 MB for posts about the mod.
