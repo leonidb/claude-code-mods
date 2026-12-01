@@ -5,6 +5,9 @@ inferred, and what it didn't check.
 
 ![Evidence's three cards for "Can Jean silently drop an unacked event?": ✓ Checked in green, ~ Inferred in yellow and ? Not checked in red, each with a few bullets](../../assets/evidence/cards.png)
 
+The cards for a question about [Jean](https://github.com/leonidb/jean), a
+multi-agent orchestrator project.
+
 - **✓ Checked: how?** What Claude checked, and how or where.
 - **\~ Inferred: from what?** What it inferred, including unstated premises.
 - **? Not checked: why?** What it didn't check or couldn't see, and why.

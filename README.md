@@ -11,6 +11,9 @@ inferred, and what it didn't check.
 
 ![Evidence's three cards for "Can Jean silently drop an unacked event?": ✓ Checked in green, ~ Inferred in yellow and ? Not checked in red, each with a few bullets](assets/evidence/cards.png)
 
+The cards for a question about [Jean](https://github.com/leonidb/jean), a
+multi-agent orchestrator project.
+
     /plugin install evidence --marketplace leonidb/claude-code-mods
 
 More in [mods/evidence](mods/evidence).
