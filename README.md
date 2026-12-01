@@ -38,7 +38,7 @@ Or add the marketplace once, then install from it:
 Each mod needs a recent Claude Code:
 
 - Evidence: 2.1.332 or later
-- Twenty Forty-Wait: 2.1.289 or later
+- Twenty Forty-Wait: 2.1.332 or later
 
 ## Contributing
 
