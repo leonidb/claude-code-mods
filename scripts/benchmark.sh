@@ -6,7 +6,7 @@
 #   scripts/benchmark.sh --model <id>    run it with another model
 #   scripts/benchmark.sh --parse <file>  print the numbers of a saved result
 #
-# Each case under mods/evidence/evals/ runs three times in a fresh copy of a
+# Each case under evals/evidence/ runs three times in a fresh copy of a
 # small synthetic project, with only the evidence mod loaded. A case passes
 # when two of its runs pass every check. Output: "appear 5/5 · stay out 4/5 ·
 # /evidence 2/2".
@@ -20,8 +20,7 @@ MODEL=claude-opus-5-5
 RUNS=3
 MAX_COST_USD=10
 MOD=mods/evidence
-# A resumed case's own transcript, named by its session id.
-SESSION_FILE='????????-????-????-????-????????????.jsonl'
+EVALS=evals/evidence
 
 usage='usage: scripts/benchmark.sh [--model <id> | --parse <result.json>]'
 parse=''
@@ -46,7 +45,7 @@ cd "$(dirname "$0")/.."
 
 # Prints a result file's totals, or why it has none (and fails).
 totals() {
-  node - "$1" "$MOD/evals" "$RUNS" <<'JS'
+  node - "$1" "$EVALS" "$RUNS" <<'JS'
 const fs = require('node:fs')
 const path = require('node:path')
 const [file, evalsDir, runsText] = process.argv.slice(2)
@@ -129,10 +128,19 @@ if [[ -n "$parse" ]]; then
 fi
 
 # A folder of its own for each run, so a failed run can't show an older result.
-mkdir -p "$MOD/evals/results"
-out="$(mktemp -d "$MOD/evals/results/$(date +%Y-%m-%dT%H-%M-%S)-XXXX")" || exit 1
+mkdir -p "$EVALS/results"
+out="$(mktemp -d "$EVALS/results/$(date +%Y-%m-%dT%H-%M-%S)-XXXX")" || exit 1
+
+# The eval reads cases only from inside the plugin, so it runs on a copy of
+# the mod with the cases in its evals/. What a resumed case leaves beside its
+# history holds this machine's session context; it goes with the copy.
+copy="$(mktemp -d)" || exit 1
+trap 'rm -rf "$copy"' EXIT
+cp -R "$MOD" "$copy/evidence" && cp -R "$EVALS" "$copy/evidence/evals" || exit 1
+rm -rf "$copy/evidence/evals/results"
+
 echo "Running the evidence benchmark with $MODEL; this takes a few minutes."
-claude plugin eval "$MOD" \
+claude plugin eval "$copy/evidence" \
   --runs "$RUNS" -j 4 \
   --model "$MODEL" \
   --ablation none \
@@ -145,9 +153,6 @@ claude plugin eval "$MOD" \
   --json "$out/result.json" \
   2>"$out/stderr.log"
 status=$?
-# A resumed case leaves its run's transcript beside the history. It holds
-# this machine's session context, so delete it.
-find "$MOD/evals" -mindepth 2 -maxdepth 2 -type f -name "$SESSION_FILE" -delete
 
 if [[ ! -f "$out/result.json" ]]; then
   echo "No totals: the run wrote no result (exit $status). Its messages:"
