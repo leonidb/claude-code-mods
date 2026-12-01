@@ -9,15 +9,26 @@ tier('user')
 
 type Kept = { shape: string; value: Model }
 
-// Claude Code's own node in a band's tree, which draws nothing while no
-// survey shows.
-const ENGINE = { type: 'engine', ref: 1 }
+// The band's rows in order. One row is drawn as is, several in a column;
+// `part.plugin` says whose a row is.
+type Row = { part?: { plugin: string }; children?: unknown[] }
+function rowsAbove(drawn: unknown): Row[] {
+  const tree = drawn as Row
+  if (tree.part !== undefined) return [tree]
+  return (tree.children ?? []).filter(
+    (child): child is Row => (child as Row | null)?.part !== undefined,
+  )
+}
 
-// The game's own tree, drawn under what's beneath it.
+function pluginsOf(drawn: unknown): string[] {
+  return rowsAbove(drawn).map(row => row.part?.plugin ?? '')
+}
+
 function ownOf(drawn: unknown): { children: unknown[] } {
-  return (drawn as { children: unknown[] }).children.at(-1) as {
-    children: unknown[]
-  }
+  const own = rowsAbove(drawn).find(
+    row => row.part?.plugin === 'twenty-forty-wait',
+  )
+  return own as { children: unknown[] }
 }
 
 // Lets the work under way finish before a test looks: the band's model moves
@@ -84,8 +95,12 @@ function worldOf(
     // The periods every interval of the mod's has asked for, counted.
     periods: 0,
     clock: mock.clock(periodsCounted(on, () => (heard.periods += 1))),
-    // What's drawn beneath the band.
+    // Another mod's row above the prompt: on or off, its text, its presses.
     beneath: 'engine' as 'engine' | 'sentinel',
+    sentinelText: 'sentinel meter',
+    sentinelPresses: 0,
+    // AbovePromptList events seen.
+    arrangements: 0,
   }
   let older = olderState
   settle = () => heard.clock.settle()
@@ -215,25 +230,35 @@ function worldOf(
     receive('classic.PermissionRequest', e)
     return {} as never
   })
-  // What's beneath the band: Claude Code's own node, as the engine hands it
-  // to the band's render, or with `beneath` 'sentinel' another mod's line
-  // and button drawn over that node, as a mod beneath this one draws them.
-  on('ui.render', ($, e) => {
-    if (heard.beneath === 'engine') return ENGINE as never
+  // With `beneath` 'sentinel', another mod draws its own row: a line and a
+  // button. Everything else passes.
+  on('ui.render', async ($, e, next) => {
+    const { component } = e as { component: string }
+    if (component !== 'AbovePrompt' || heard.beneath === 'engine') {
+      return next(e as never) as never
+    }
     type Element = (props: object) => unknown
     const ui = $.ui.resolve(e as never) as unknown as Record<
       'Box' | 'Text' | 'Button',
       Element
     >
-    const button = { key: 'sentinel', label: 'sentinel button', onPress() {} }
+    const button = {
+      key: 'sentinel',
+      label: 'sentinel button',
+      onPress: () => (heard.sentinelPresses += 1),
+    }
     return ui.Box({
       flexDirection: 'column',
       children: [
-        ui.Text({ children: 'sentinel meter' }),
+        ui.Text({ children: heard.sentinelText }),
         ui.Button(button),
-        ENGINE,
+        await next(e as never),
       ],
     }) as never
+  })
+  on('ui.render', { component: 'AbovePromptList' }, ($, e, next) => {
+    heard.arrangements += 1
+    return next(e)
   })
   return heard
 }
@@ -1056,6 +1081,7 @@ type BoardBand = {
   redraw: () => Promise<void>
   pointer: (event: Record<string, unknown>) => Promise<void>
   key: (event: Record<string, unknown>) => Promise<void>
+  press: (target: { key: string; plugin?: string }) => Promise<unknown>
   post: (data: unknown, scope?: { in?: string }) => Promise<void>
 }
 
@@ -2529,7 +2555,7 @@ describe('the whole branch, after the second look', () => {
     // its old board must not be drawn.
     worldOf(on, { isOn: true }, SCORING)
     const early = await boardBand($)
-    expect(await early.drawn()).toEqual(ENGINE)
+    expect(rowsAbove(await early.drawn())).toEqual([])
     expect(await early.find({ type: 'Client' })).toBeUndefined()
     await start($)
     // The drawing already on screen comes back by itself once restored: no
@@ -3138,7 +3164,7 @@ describe('after a /clear or a resume inside Claude Code', () => {
       const reads = heard.storeReads.length
       clear(heard)
       await band.redraw()
-      expect(await band.drawn(), `${time} /clear`).toEqual(ENGINE)
+      expect(rowsAbove(await band.drawn()), `${time} /clear`).toEqual([])
       expect(await scoresOf(band), `${time} /clear`).toBe('score 0 · best 4436')
       expect(await band.find({ text: /No activity yet/ })).toBeDefined()
       expect(tilesOf(heard)).toBe(2)
@@ -3300,54 +3326,64 @@ describe('after a /clear or a resume inside Claude Code', () => {
 })
 
 describe('other mods above the band', () => {
-  async function bandOn($: unknown, surface: string, change: object = {}) {
+  // In fullscreen at height 30: 8 rows above the prompt.
+  const FULLSCREEN = { columns: 110, rows: 30, isFullscreen: true }
+
+  async function bandOn(
+    $: unknown,
+    surface: string,
+    change: object = {},
+    viewport?: object,
+  ) {
     const ui = ($ as { ui: { mount: (e: unknown) => Promise<unknown> } }).ui
     const props = { ...BAND.props, ...change }
-    return (await ui.mount({ ...BAND, surface, props })) as BoardBand
+    return (await ui.mount({ ...BAND, surface, props, viewport })) as BoardBand
   }
 
-  // What's drawn, as it came: each drawing numbers its presses anew.
+  // Press handles and engine refs are renumbered per drawing.
   async function drawnAt($: unknown, surface: string, change: object = {}) {
     const band = await bandOn($, surface, change)
     await settle()
     await band.redraw()
     const drawn = JSON.stringify(await band.drawn())
-    return drawn.replace(/"handle":\d+/g, '"handle":0')
+    return drawn.replace(/"(handle|ref)":\d+/g, '"$1":0')
   }
 
   for (const surface of ['terminal', 'desktop']) {
-    test(`on ${surface}, the game draws under what's beneath, as it came: Claude Code's node alone, or a mod's drawing`, async ($, on) => {
+    test(`on ${surface}, the game's row goes under another mod's, which shows and works as it does without the game`, async ($, on) => {
       const heard = worldOf(on, { isOn: true })
       await start($)
       await $.turn.start({ text: 'go', turnId: 't1' })
       const alone = JSON.parse(await drawnAt($, surface))
-      expect(alone.props).toEqual({ flexDirection: 'column' })
-      expect(alone.children[0]).toEqual(ENGINE)
-      expect(alone.children[1].props).toMatchObject({ flexGrow: 1 })
+      expect(pluginsOf(alone)).toEqual(['twenty-forty-wait'])
       heard.beneath = 'sentinel'
-      const { props, children } = JSON.parse(await drawnAt($, surface))
-      expect(props).toEqual({ flexDirection: 'column' })
-      const types = children[0].children.map(
-        (each: { type: string }) => each.type,
-      )
-      expect(types).toEqual(['Text', 'Button', 'engine'])
-      expect(children[1]).toEqual(alone.children[1])
+      const both = JSON.parse(await drawnAt($, surface))
+      expect(pluginsOf(both)).toEqual(['test', 'twenty-forty-wait'])
+      expect(rowsAbove(both)[1]).toEqual(rowsAbove(alone)[0])
+      const band = await bandOn($, surface)
+      await band.press({ key: 'sentinel', plugin: 'test' })
+      expect(heard.sentinelPresses).toBe(1)
+      await toggle($)
+      const without = JSON.parse(await drawnAt($, surface))
+      expect(pluginsOf(without)).toEqual(['test'])
+      expect(rowsAbove(both)[0]).toEqual(rowsAbove(without)[0])
     })
 
-    test(`on ${surface}, before the restore, under a survey and off, what's beneath is left as it came`, async ($, on) => {
+    test(`on ${surface}, before the restore, under a survey and off, the other mod's row is left as it came`, async ($, on) => {
       const heard = worldOf(on, { isOn: true })
       heard.beneath = 'sentinel'
       const beneath = await drawnAt($, surface)
       expect(beneath).toMatch(/sentinel meter.*sentinel button.*"engine"/)
+      expect(pluginsOf(JSON.parse(beneath))).toEqual(['test'])
       await start($)
       expect(await drawnAt($, surface, { hasSurvey: true })).toBe(beneath)
       await toggle($)
       expect(await drawnAt($, surface)).toBe(beneath)
       heard.beneath = 'engine'
-      expect(await drawnAt($, surface)).toBe(JSON.stringify(ENGINE))
+      expect(rowsAbove(JSON.parse(await drawnAt($, surface)))).toEqual([])
     })
 
-    test(`on ${surface}, with fewer rows, the game's one line under what's beneath, or that alone and the keys at the prompt`, async ($, on) => {
+    test(`on ${surface}, with fewer rows, the game's one line under the other mod's row, or that alone and the keys at the prompt`, async ($, on) => {
       const heard = worldOf(on, { isOn: true })
       heard.beneath = 'sentinel'
       const beneath = await drawnAt($, surface)
@@ -3365,8 +3401,49 @@ describe('other mods above the band', () => {
       expect(narrow).toMatch(/sentinel meter.*more rows show the game/)
       heard.beneath = 'engine'
       const alone = await drawnAt($, surface, { maxRows: 20 })
-      expect(alone).toMatch(/^\{"type":"Box".*"engine".*more rows show/)
-      expect(alone).not.toContain('sentinel')
+      expect(pluginsOf(JSON.parse(alone))).toEqual(['twenty-forty-wait'])
+      expect(alone).toMatch(/more rows show the game/)
+    })
+
+    test(`on ${surface}, in fullscreen, the other mod's rows leave the game one line, and once they go the board is back`, async ($, on) => {
+      const heard = worldOf(on, { isOn: true })
+      heard.beneath = 'sentinel'
+      await start($)
+      await $.turn.start({ text: 'go', turnId: 't1' })
+      // 8 rows fit the board alone, not under the mod's 2. No manual redraw:
+      // the count must redraw the game.
+      const band = await bandOn($, surface, { maxRows: 8 }, FULLSCREEN)
+      expect(await band.find({ text: /more rows show the game/ })).toBeDefined()
+      expect(await band.find({ type: 'Client' })).toBeUndefined()
+      heard.beneath = 'engine'
+      await band.redraw()
+      expect(await band.find({ type: 'Client' })).toBeDefined()
     })
   }
+
+  test('each band counts the rows above it on its own, then draws no more', async ($, on) => {
+    const heard = worldOf(on, { isOn: true })
+    heard.beneath = 'sentinel'
+    // One row at 100 columns, two at 80, so the mod takes 2 or 3 rows. Both
+    // widths put the board beside the card (8 rows).
+    heard.sentinelText =
+      'a meter whose line takes one row at a hundred columns and wraps onto two rows at eighty'
+    await start($)
+    // The board's 8 rows fit in 10 under 2 rows, not under 3.
+    const room = (bodyColumns: number) => ({ maxRows: 10, bodyColumns })
+    const wide = await bandOn($, 'desktop', room(100), FULLSCREEN)
+    const narrower = await bandOn($, 'desktop', room(80), FULLSCREEN)
+    const terminal = await bandOn($, 'terminal', room(80), FULLSCREEN)
+    await settle()
+    expect(heard.arrangements).toBeGreaterThan(0)
+    expect(await wide.find({ type: 'Client' })).toBeDefined()
+    for (const band of [narrower, terminal]) {
+      expect(await band.find({ type: 'Client' })).toBeUndefined()
+      expect(await band.find({ text: /more rows show the game/ })).toBeDefined()
+    }
+    const arrangements = heard.arrangements
+    await heard.clock.advance(1_000)
+    await settle()
+    expect(heard.arrangements).toBe(arrangements)
+  })
 })

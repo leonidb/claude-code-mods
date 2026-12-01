@@ -7,7 +7,7 @@ import type {
 } from 'claude-code'
 
 import type { Model } from '../types'
-import { bandTree, stackedTree } from './band'
+import { bandTree } from './band'
 import {
   INITIAL_MODEL,
   MODEL_SHAPE,
@@ -32,7 +32,8 @@ import {
   isTicking,
   isTimeShown,
   modelOf,
-  rowsTakenOf,
+  othersOf,
+  rowsInOrder,
   toggleNoteOf,
   toolSucceeded,
   turnKeyOf,
@@ -46,6 +47,9 @@ import type {
   SummarizeEffect,
   TurnKey,
 } from './logic'
+
+// Keys the game's row above the prompt.
+const PLUGIN = 'twenty-forty-wait'
 
 const model = atom(
   { plugin: 'twenty-forty-wait', key: 'model' } as const,
@@ -63,7 +67,8 @@ const now = atom({ plugin: 'twenty-forty-wait', key: 'now' } as const, 0)
 // A tick (between faults), a handoff for one board, or a restore the band
 // asked for waits in line at most once, and so do prompt edits that come one
 // after another with nothing between: the edit waiting in line, until it
-// starts or anything else comes in after it.
+// starts or anything else comes in after it. `others` is the rows other
+// plugins take above the prompt, per band.
 type Load = {
   section: Promise<unknown>
   writes: Map<string, Promise<unknown>>
@@ -74,6 +79,7 @@ type Load = {
   editWaiting: object | undefined
   isFaulted: boolean
   isRestored: boolean
+  others: Map<string, number>
 }
 
 function inOrder<T>(load: Load, work: () => Promise<T>): Promise<T> {
@@ -322,22 +328,19 @@ async function keptValue($: EngineInterface, key: string): Promise<unknown> {
   }
 }
 
-// The band as drawn for this render: what's beneath it on top, as it came,
-// and the game in the rows left under it, or what's beneath alone when the
-// game isn't drawn.
+// The game's row in the rows other plugins leave, or undefined if not drawn.
 async function drawn(
   $: EngineInterface,
   load: Load,
   e: RenderInput<'AbovePrompt'>,
   current: Model,
-  below: RenderElement,
-): Promise<RenderElement> {
+): Promise<RenderElement | undefined> {
   const view = bandOf(current, await read($, now), {
     columns: e.props.bodyColumns,
     maxRows: e.props.maxRows,
     isFullscreen: e.viewport?.isFullscreen,
     hasSurvey: e.props.hasSurvey,
-    others: rowsTakenOf(below, e.props.bodyColumns),
+    others: load.others.get(e.requestId) ?? 0,
   })
   // Drawing can't write; a board that held the keys but isn't drawn is
   // handed back right after, once per board.
@@ -352,10 +355,8 @@ async function drawn(
       })
     })
   }
-  if (view.kind === 'none') return below
-  const ui = $.ui.resolve(e) as Parameters<typeof bandTree>[0]
-  const own = bandTree(ui, view)
-  return stackedTree(ui, below, own)
+  if (view.kind === 'none') return undefined
+  return bandTree($.ui.resolve(e) as Parameters<typeof bandTree>[0], view)
 }
 
 /**
@@ -377,6 +378,7 @@ export const register: Register = on => {
     editWaiting: undefined,
     isFaulted: false,
     isRestored: false,
+    others: new Map(),
   }
 
   on('session.start', ($, e, next) => {
@@ -532,6 +534,19 @@ export const register: Register = on => {
     return next(e)
   }).catch(($, e, next) => next(e))
 
+  // Counts the other plugins' rows per band, redraws when the count changes,
+  // and puts the game's row last, right above the prompt.
+  on('ui.render', { component: 'AbovePromptList' }, ($, e, next) => {
+    if (e.surface !== 'terminal' && e.surface !== 'desktop') return next(e)
+    const others = othersOf(e.props.rows, PLUGIN, e.props.bodyColumns)
+    if ((load.others.get(e.requestId) ?? 0) !== others) {
+      load.others.set(e.requestId, others)
+      $.ui.invalidate('ui.render')
+    }
+    const rows = rowsInOrder(e.props.rows, PLUGIN)
+    return next({ ...e, props: { ...e.props, rows } })
+  }).catch(($, e, next) => next(e))
+
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     // Nothing of the mod is drawn until this load has restored the session's
     // band, nor once a fault stopped it, even if that couldn't be written.
@@ -553,19 +568,16 @@ export const register: Register = on => {
       }
       return next(e)
     }
-    // What other mods draw beneath this one stays, on top, and the game has
-    // the rows left under it.
-    const below = await next(e)
     try {
-      return await drawn($, load, e, current, below)
+      const own = await drawn($, load, e, current)
+      if (own !== undefined) return own
     } catch {
-      // The band's own drawing failed, after what's beneath was drawn:
-      // Claude Code draws that alone, and the board stops, right after.
+      // Our own drawing failed: pass, and stop the board right after.
       $.clock.after(0, () => {
         observe($, load, () => faulted($, load))
       })
-      return below
     }
+    return next(e)
   }).catch(($, e, next) => {
     // The band's own drawing failed: Claude Code draws its own, and the board
     // stops, right after. A failure beneath, once handed on, is not ours, nor

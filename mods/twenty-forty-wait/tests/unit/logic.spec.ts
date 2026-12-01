@@ -38,6 +38,8 @@ import {
   isTimeShown,
   modeOf,
   modelOf,
+  othersOf,
+  rowsInOrder,
   rowsTakenOf,
   paragraphOf,
   placeholderOf,
@@ -3191,6 +3193,38 @@ describe('other mods’ content above the band', () => {
     expect(rowsTakenOf(el('Box', four, el('Button')), 9)).toBe(3)
     expect(rowsTakenOf([el('Text', 'a'), 'b'], 40)).toBe(2)
     expect(rowsTakenOf(ENGINE, 40)).toBe(0)
+  })
+
+  const row = (plugin: string, tree: unknown = el('Text', plugin)) => ({
+    plugin,
+    tree,
+  })
+
+  test("the other plugins' rows are counted at the band's width, the game's own left out", () => {
+    const meter = row('meter', column(el('Text', 'one two three four'), ENGINE))
+    const rows = [
+      row('twenty-forty-wait', column(el('Text', 'a'), el('Text', 'b'))),
+      meter,
+      row('notes'),
+    ]
+    expect(othersOf(rows, 'twenty-forty-wait', 40)).toBe(2)
+    expect(othersOf(rows, 'twenty-forty-wait', 9)).toBe(4)
+    expect(othersOf([row('twenty-forty-wait')], 'twenty-forty-wait', 40)).toBe(
+      0,
+    )
+    expect(
+      othersOf([row('engine-only', ENGINE)], 'twenty-forty-wait', 40),
+    ).toBe(0)
+    expect(othersOf([], 'twenty-forty-wait', 40)).toBe(0)
+  })
+
+  test("the game's row goes last and the others keep their order", () => {
+    const [game, a, b] = [row('twenty-forty-wait'), row('a'), row('b')]
+    expect(rowsInOrder([game, a, b], 'twenty-forty-wait')).toEqual([a, b, game])
+    expect(rowsInOrder([a, game, b], 'twenty-forty-wait')).toEqual([a, b, game])
+    expect(rowsInOrder([a, b, game], 'twenty-forty-wait')).toEqual([a, b, game])
+    expect(rowsInOrder([a, b], 'twenty-forty-wait')).toEqual([a, b])
+    expect(rowsInOrder([], 'twenty-forty-wait')).toEqual([])
   })
 
   test('under others the game has the rows left by the same fit, and with none left nothing', () => {
